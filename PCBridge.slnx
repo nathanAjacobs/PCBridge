@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="PCBridge.Client/PCBridge.Client.csproj" />
+  <Project Path="PCBridge.AppHost/PCBridge.AppHost.csproj" />
+  <Project Path="PCBridge.Server/PCBridge.Server.csproj" />
+</Solution>

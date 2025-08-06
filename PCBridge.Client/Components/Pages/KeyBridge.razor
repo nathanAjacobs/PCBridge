@@ -1,0 +1,95 @@
+﻿@page "/keybridge"
+@using PCBridge.Client.Services
+@inject MessageConnection MessageConnection
+@inject ILogger<KeyBridge> Logger
+@implements IDisposable
+
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h3>Keyboard Bridge Client</h3>
+                </div>
+                <div class="card-body">
+                    <div class="connection-status mb-4">
+                        <h5>Connection Status</h5>
+                        <div class="alert @(statusClass)" role="alert">
+                            @statusMessage
+                        </div>
+                    </div>
+
+                    <div class="key-events mb-4">
+                        <h5>Key Events</h5>
+                        <div class="event-log p-3 bg-light rounded" style="height: 200px; overflow-y: auto;">
+                            @foreach (var log in eventLogs)
+                            {
+                                <div class="event-item mb-1">@log</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string statusMessage = "Connecting...";
+    private string statusClass = "alert-warning";
+    private List<string> eventLogs = new();
+    private string serverUrl = "";
+    private int maxLogs = 50;
+
+    protected override Task OnInitializedAsync()
+    {
+        // Get initial server URL from configuration
+        serverUrl = MessageConnection.ServerUrl;
+
+        MessageConnection.ConnectionStatusChanged += OnConnectionStatusChanged;
+        MessageConnection.MessageReceived += OnMessageReceived;
+
+        OnConnectionStatusChanged(new ConnectionStatusChangedEventArgs() { Status = MessageConnection.Status });
+
+        return Task.CompletedTask;
+    }
+
+    private void OnConnectionStatusChanged(ConnectionStatusChangedEventArgs status)
+    {
+        _ = InvokeAsync(() =>
+        {
+            string subMessage = status.Message ?? "";
+            statusMessage = subMessage.Equals("") ? status.Status.ToString() : $"{status.Status} : {subMessage}";
+            statusClass = status.Status == ConnectionStatus.Connected ? "alert-success" :
+                          status.Status == ConnectionStatus.Disconnected ? "alert-danger" : "alert-warning";
+
+            AddEventLog($"Status changed: {status.Status.ToString()}");
+            StateHasChanged();
+        });
+    }
+
+    private void OnMessageReceived(string msg)
+    {
+        _ = InvokeAsync(() =>
+        {
+            AddEventLog($"{msg}");
+            StateHasChanged();
+        });
+    }
+
+    private void AddEventLog(string message)
+    {
+        eventLogs.Insert(0, $"[{DateTime.Now:T}] {message}");
+        if (eventLogs.Count > maxLogs)
+        {
+            eventLogs.RemoveAt(eventLogs.Count - 1);
+        }
+    }
+
+    public void Dispose()
+    {
+        Logger.LogInformation("Disposing KeyBridge component and unsubscribing from events.");
+        MessageConnection.ConnectionStatusChanged -= OnConnectionStatusChanged;
+        MessageConnection.MessageReceived -= OnMessageReceived;
+    }
+}
